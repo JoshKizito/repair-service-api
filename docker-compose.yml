@@ -1,0 +1,13 @@
+version: "3.9"
+
+services:
+  api:
+    build: .
+    container_name: repair_service_api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./repair_service.db
+      - SECRET_KEY=change-me-in-production-use-a-long-random-string
+      - ACCESS_TOKEN_EXPIRE_MINUTES=60
+    restart: unless-stopped

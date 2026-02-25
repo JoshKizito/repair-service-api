@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>РемонтОпс — Сервис заявок на ремонт</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0d0f14; --surface: #13161e; --panel: #191d28;
+      --border: #252a38; --border2: #2e3447; --text: #e8eaf0;
+      --muted: #6b7394; --accent: #f0b429; --accent2: #e07b12;
+      --green: #22d3a0; --red: #f05252; --blue: #4f9cf9; --purple: #a78bfa;
+      --font-mono: 'Space Mono', monospace; --font-sans: 'DM Sans', sans-serif;
+      --radius: 6px; --radius-lg: 12px; --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+    html { font-size: 15px; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font-sans); min-height: 100vh; overflow-x: hidden; }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 40px 40px; opacity: 0.3; pointer-events: none; z-index: 0;
+    }
+    .app { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* TOPBAR */
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 2rem; height: 60px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
+    .topbar-brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 1rem; font-weight: 700; letter-spacing: 0.05em; color: var(--accent); }
+    .topbar-brand svg { width: 28px; height: 28px; }
+    .topbar-brand span.sub { color: var(--muted); font-size: 0.7rem; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; display: block; line-height: 1; }
+    .topbar-user { display: flex; align-items: center; gap: 12px; }
+    .role-badge { padding: 3px 10px; border-radius: 999px; font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+    .role-badge.dispatcher { background: rgba(240,180,41,0.15); color: var(--accent); border: 1px solid rgba(240,180,41,0.3); }
+    .role-badge.master { background: rgba(34,211,160,0.12); color: var(--green); border: 1px solid rgba(34,211,160,0.3); }
+    .btn-logout { background: transparent; border: 1px solid var(--border2); color: var(--muted); padding: 5px 14px; border-radius: var(--radius); cursor: pointer; font-size: 0.78rem; font-family: var(--font-sans); transition: all 0.18s; }
+    .btn-logout:hover { border-color: var(--red); color: var(--red); }
+
+    /* LOGIN */
+    #login-screen { display: flex; align-items: center; justify-content: center; flex: 1; padding: 2rem; }
+    .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2.5rem; width: 100%; max-width: 400px; box-shadow: var(--shadow); animation: slideUp 0.4s ease; }
+    .login-logo { text-align: center; margin-bottom: 2rem; }
+    .login-logo h1 { font-family: var(--font-mono); font-size: 1.6rem; color: var(--accent); letter-spacing: 0.05em; }
+    .login-logo p { color: var(--muted); font-size: 0.82rem; margin-top: 4px; letter-spacing: 0.08em; text-transform: uppercase; }
+    .seed-hint { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 1.5rem; font-size: 0.78rem; color: var(--muted); }
+    .seed-hint strong { color: var(--text); display: block; margin-bottom: 6px; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; }
+    .seed-hint .cred { display: flex; justify-content: space-between; margin: 2px 0; }
+    .seed-hint .cred code { font-family: var(--font-mono); color: var(--accent); font-size: 0.75rem; cursor: pointer; }
+    .seed-hint .cred code:hover { color: var(--accent2); }
+
+    /* FIELDS */
+    .field-label { font-size: 0.72rem; font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; display: block; }
+    .field { margin-bottom: 1.2rem; }
+    .field input, .field select, .field textarea { width: 100%; background: var(--panel); border: 1px solid var(--border2); border-radius: var(--radius); padding: 10px 14px; color: var(--text); font-size: 0.9rem; font-family: var(--font-sans); transition: border-color 0.18s, box-shadow 0.18s; outline: none; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(240,180,41,0.12); }
+    .field textarea { resize: vertical; min-height: 80px; }
+    .field select option { background: var(--panel); }
+
+    /* BUTTONS */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 18px; border-radius: var(--radius); font-size: 0.83rem; font-weight: 500; font-family: var(--font-sans); cursor: pointer; border: none; transition: all 0.16s; white-space: nowrap; }
+    .btn-primary { background: var(--accent); color: #0d0f14; font-weight: 700; }
+    .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+    .btn-sm { padding: 5px 12px; font-size: 0.76rem; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border2); color: var(--text); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-danger { background: rgba(240,82,82,0.12); border: 1px solid rgba(240,82,82,0.3); color: var(--red); }
+    .btn-danger:hover { background: rgba(240,82,82,0.2); }
+    .btn-success { background: rgba(34,211,160,0.12); border: 1px solid rgba(34,211,160,0.3); color: var(--green); }
+    .btn-success:hover { background: rgba(34,211,160,0.2); }
+    .btn-blue { background: rgba(79,156,249,0.12); border: 1px solid rgba(79,156,249,0.3); color: var(--blue); }
+    .btn-blue:hover { background: rgba(79,156,249,0.2); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+    .btn-full { width: 100%; }
+
+    /* LAYOUT */
+    #main-screen { display: none; flex-direction: column; flex: 1; }
+    #main-screen.active { display: flex; }
+    .workspace { display: flex; flex: 1; overflow: hidden; }
+
+    /* SIDEBAR */
+    .sidebar { width: 230px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 1.5rem 0; overflow-y: auto; }
+    .nav-section { padding: 0 1rem; margin-bottom: 1.5rem; }
+    .nav-section-label { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding: 0 0.5rem; margin-bottom: 6px; }
+    .nav-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius); color: var(--muted); cursor: pointer; font-size: 0.85rem; transition: all 0.15s; user-select: none; }
+    .nav-item:hover { background: var(--panel); color: var(--text); }
+    .nav-item.active { background: rgba(240,180,41,0.1); color: var(--accent); }
+    .nav-item .nav-icon { font-size: 1rem; width: 18px; text-align: center; }
+    .nav-badge { margin-left: auto; background: var(--accent); color: #0d0f14; font-size: 0.65rem; font-weight: 700; font-family: var(--font-mono); padding: 1px 6px; border-radius: 99px; min-width: 18px; text-align: center; }
+
+    /* CONTENT */
+    .content { flex: 1; overflow-y: auto; padding: 2rem; }
+    .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+    .page-title { font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; }
+    .page-title span { color: var(--muted); font-size: 0.8rem; margin-left: 8px; }
+
+    /* STATS */
+    .stats-bar { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .stat-card { flex: 1; min-width: 110px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.2rem; }
+    .stat-label { font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .stat-value { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 700; line-height: 1; }
+    .stat-card.s-new .stat-value { color: var(--blue); }
+    .stat-card.s-assigned .stat-value { color: var(--purple); }
+    .stat-card.s-progress .stat-value { color: var(--accent); }
+    .stat-card.s-done .stat-value { color: var(--green); }
+    .stat-card.s-canceled .stat-value { color: var(--red); }
+
+    /* FILTERS */
+    .filter-bar { display: flex; gap: 0.6rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .filter-chip { padding: 5px 14px; border-radius: 99px; font-size: 0.76rem; font-family: var(--font-mono); border: 1px solid var(--border2); background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s; }
+    .filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .filter-chip.active { background: var(--accent); color: #0d0f14; border-color: var(--accent); font-weight: 700; }
+
+    /* TABLE */
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    thead tr { border-bottom: 1px solid var(--border2); }
+    th { padding: 10px 16px; text-align: left; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+    td { padding: 12px 16px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,0.02); }
+    .cell-id { font-family: var(--font-mono); color: var(--muted); font-size: 0.78rem; }
+    .cell-name { font-weight: 500; }
+    .cell-phone { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+    .cell-problem { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.82rem; }
+    .cell-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* STATUS BADGES */
+    .status-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.06em; white-space: nowrap; }
+    .status-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+    .s-new { background: rgba(79,156,249,0.12); color: var(--blue); border: 1px solid rgba(79,156,249,0.25); }
+    .s-new::before { background: var(--blue); box-shadow: 0 0 6px var(--blue); }
+    .s-assigned { background: rgba(167,139,250,0.12); color: var(--purple); border: 1px solid rgba(167,139,250,0.25); }
+    .s-assigned::before { background: var(--purple); }
+    .s-in_progress { background: rgba(240,180,41,0.12); color: var(--accent); border: 1px solid rgba(240,180,41,0.25); }
+    .s-in_progress::before { background: var(--accent); animation: pulse 1.5s infinite; }
+    .s-done { background: rgba(34,211,160,0.12); color: var(--green); border: 1px solid rgba(34,211,160,0.25); }
+    .s-done::before { background: var(--green); }
+    .s-canceled { background: rgba(240,82,82,0.1); color: var(--red); border: 1px solid rgba(240,82,82,0.2); }
+    .s-canceled::before { background: var(--red); }
+
+    /* MODAL */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 1000; backdrop-filter: blur(4px); padding: 1rem; }
+    .modal-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+    .modal { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-lg); padding: 2rem; width: 100%; max-width: 480px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); animation: slideUp 0.25s ease; }
+    .modal-title { font-family: var(--font-mono); font-size: 1rem; font-weight: 700; margin-bottom: 1.5rem; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .modal-title .icon { color: var(--accent); }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 1.5rem; }
+
+    /* TOAST */
+    .toast-stack { position: fixed; bottom: 1.5rem; right: 1.5rem; display: flex; flex-direction: column; gap: 8px; z-index: 9999; }
+    .toast { display: flex; align-items: center; gap: 10px; padding: 12px 18px; background: var(--panel); border: 1px solid var(--border2); border-radius: var(--radius); box-shadow: var(--shadow); font-size: 0.84rem; min-width: 260px; animation: slideInRight 0.25s ease; }
+    .toast.success { border-left: 3px solid var(--green); }
+    .toast.error { border-left: 3px solid var(--red); }
+    .toast.info { border-left: 3px solid var(--blue); }
+    .toast.warning { border-left: 3px solid var(--accent); }
+    .toast-icon { font-size: 1rem; }
+    .toast.success .toast-icon { color: var(--green); }
+    .toast.error .toast-icon { color: var(--red); }
+    .toast.info .toast-icon { color: var(--blue); }
+    .toast.warning .toast-icon { color: var(--accent); }
+    .toast-fade { animation: fadeOut 0.3s ease forwards; }
+
+    /* RACE PANEL */
+    .race-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2rem; }
+    .race-panel-title { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 700; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px; }
+    .race-panel-desc { color: var(--muted); font-size: 0.82rem; margin-bottom: 1.5rem; line-height: 1.6; }
+    .race-timeline { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 8px; max-height: 400px; overflow-y: auto; }
+    .race-event { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--panel); border-radius: var(--radius); border-left: 3px solid var(--border2); font-size: 0.8rem; animation: slideUp 0.2s ease; }
+    .race-event.win { border-left-color: var(--green); }
+    .race-event.lose { border-left-color: var(--red); }
+    .race-event.info { border-left-color: var(--blue); }
+    .race-event-label { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; min-width: 80px; }
+    .race-event.win .race-event-label { color: var(--green); }
+    .race-event.lose .race-event-label { color: var(--red); }
+    .race-event.info .race-event-label { color: var(--blue); }
+    .race-event-msg { color: var(--muted); flex: 1; }
+    .race-event-time { font-family: var(--font-mono); color: var(--muted); font-size: 0.7rem; }
+    .race-result-bar { display: flex; gap: 1rem; margin-top: 1rem; }
+    .race-result-card { flex: 1; padding: 1rem; background: var(--panel); border-radius: var(--radius); border: 1px solid var(--border); text-align: center; }
+    .race-result-card .r-num { font-family: var(--font-mono); font-size: 2rem; font-weight: 700; }
+    .race-result-card .r-label { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .race-result-card.success-card .r-num { color: var(--green); }
+    .race-result-card.conflict-card .r-num { color: var(--red); }
+
+    /* MISC */
+    .empty-state { text-align: center; padding: 4rem 2rem; color: var(--muted); }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 1rem; }
+    .empty-state h3 { font-family: var(--font-mono); font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--text); }
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+    .loading-overlay { display: flex; justify-content: center; align-items: center; padding: 3rem; }
+    .page { display: none; }
+    .page.active { display: block; animation: fadeIn 0.2s ease; }
+    .error-banner { display: none; background: rgba(240,82,82,0.1); border: 1px solid rgba(240,82,82,0.3); border-radius: var(--radius); padding: 10px 14px; color: var(--red); font-size: 0.83rem; margin-bottom: 1rem; }
+    .error-banner.show { display: block; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+    .detail-field { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+    .detail-field-label { font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .detail-field-value { font-size: 0.9rem; word-break: break-word; }
+    .detail-field.full { grid-column: 1 / -1; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideInRight { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg viewBox="0 0 28 28" fill="none">
+        <path d="M14 2L3 7v8c0 5.55 4.69 10.74 11 12 6.31-1.26 11-6.45 11-12V7L14 2z" fill="rgba(240,180,41,0.15)" stroke="#f0b429" stroke-width="1.5"/>
+        <path d="M9 14l3 3 7-7" stroke="#f0b429" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>РемонтОпс <span class="sub">Сервис заявок</span></div>
+    </div>
+    <div class="topbar-user" id="topbar-user" style="display:none">
+      <span id="topbar-username" style="font-size:0.85rem;color:var(--muted)"></span>
+      <span id="topbar-role-badge" class="role-badge"></span>
+      <button class="btn-logout" onclick="logout()">Выйти</button>
+    </div>
+  </header>
+
+  <!-- ЭКРАН ВХОДА -->
+  <div id="login-screen">
+    <div class="login-card">
+      <div class="login-logo">
+        <h1>РемонтОпс</h1>
+        <p>Вход в систему</p>
+      </div>
+      <div class="seed-hint">
+        <strong>⚡ Тестовые аккаунты</strong>
+        <div class="cred"><span>Диспетчер</span><code onclick="fillLogin('dispatcher1','dispatcher123')">dispatcher1 / dispatcher123</code></div>
+        <div class="cred"><span>Диспетчер</span><code onclick="fillLogin('dispatcher2','dispatcher123')">dispatcher2 / dispatcher123</code></div>
+        <div class="cred"><span>Мастер</span><code onclick="fillLogin('master1','master123')">master1 / master123</code></div>
+        <div class="cred"><span>Мастер</span><code onclick="fillLogin('master2','master123')">master2 / master123</code></div>
+      </div>
+      <div id="login-error" class="error-banner"></div>
+      <div class="field">
+        <label class="field-label">Имя пользователя</label>
+        <input type="text" id="login-username" placeholder="пр: dispatcher1" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label class="field-label">Пароль</label>
+        <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()" />
+      </div>
+      <button class="btn btn-primary btn-full" id="login-btn" onclick="doLogin()">
+        <span id="login-btn-text">Войти</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ОСНОВНОЕ ПРИЛОЖЕНИЕ -->
+  <div id="main-screen">
+    <div class="workspace">
+      <nav class="sidebar">
+        <div class="nav-section" id="nav-dispatcher" style="display:none">
+          <div class="nav-section-label">Диспетчер</div>
+          <div class="nav-item active" onclick="showPage('requests')" data-page="requests">
+            <span class="nav-icon">📋</span> Все заявки
+            <span class="nav-badge" id="badge-all" style="display:none">0</span>
+          </div>
+          <div class="nav-item" onclick="showPage('new-request')" data-page="new-request">
+            <span class="nav-icon">➕</span> Новая заявка
+          </div>
+        </div>
+        <div class="nav-section" id="nav-master" style="display:none">
+          <div class="nav-section-label">Мастер</div>
+          <div class="nav-item active" onclick="showPage('my-requests')" data-page="my-requests">
+            <span class="nav-icon">🔧</span> Мои заявки
+            <span class="nav-badge" id="badge-mine" style="display:none">0</span>
+          </div>
+        </div>
+        <div class="nav-section">
+          <div class="nav-section-label">Тесты</div>
+          <div class="nav-item" onclick="showPage('race-test')" data-page="race-test">
+            <span class="nav-icon">⚡</span> Тест гонки
+          </div>
+        </div>
+      </nav>
+
+      <main class="content">
+
+        <!-- ВСЕ ЗАЯВКИ -->
+        <div id="page-requests" class="page active">
+          <div class="page-header">
+            <div class="page-title">Заявки на ремонт <span id="req-count"></span></div>
+            <button class="btn btn-primary btn-sm" onclick="showPage('new-request')">➕ Новая заявка</button>
+          </div>
+          <div class="stats-bar" id="stats-bar"></div>
+          <div class="filter-bar">
+            <button class="filter-chip active" onclick="filterRequests(null,this)">Все</button>
+            <button class="filter-chip" onclick="filterRequests('new',this)">Новые</button>
+            <button class="filter-chip" onclick="filterRequests('assigned',this)">Назначенные</button>
+            <button class="filter-chip" onclick="filterRequests('in_progress',this)">В работе</button>
+            <button class="filter-chip" onclick="filterRequests('done',this)">Выполненные</button>
+            <button class="filter-chip" onclick="filterRequests('canceled',this)">Отменённые</button>
+          </div>
+          <div class="table-wrap">
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>#ИД</th><th>Клиент</th><th>Телефон</th><th>Адрес</th><th>Проблема</th><th>Статус</th><th>Дата</th><th>Действия</th></tr></thead>
+                <tbody id="requests-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- НОВАЯ ЗАЯВКА -->
+        <div id="page-new-request" class="page">
+          <div class="page-header">
+            <div class="page-title">Новая заявка на ремонт</div>
+            <button class="btn btn-ghost btn-sm" onclick="showPage('requests')">← Назад</button>
+          </div>
+          <div style="max-width:560px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:2rem;">
+            <div id="form-error" class="error-banner"></div>
+            <div class="field"><label class="field-label">Имя клиента *</label><input type="text" id="f-name" placeholder="пр: Иван Иванов" /></div>
+            <div class="field"><label class="field-label">Телефон *</label><input type="text" id="f-phone" placeholder="пр: +7 912 345 67 89" /></div>
+            <div class="field"><label class="field-label">Адрес *</label><input type="text" id="f-address" placeholder="пр: ул. Ленина 12, Москва" /></div>
+            <div class="field"><label class="field-label">Описание проблемы *</label><textarea id="f-problem" placeholder="Опишите неисправность..."></textarea></div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;">
+              <button class="btn btn-ghost" onclick="showPage('requests')">Отмена</button>
+              <button class="btn btn-primary" id="create-btn" onclick="createRequest()">Создать заявку</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- МОИ ЗАЯВКИ (МАСТЕР) -->
+        <div id="page-my-requests" class="page">
+          <div class="page-header">
+            <div class="page-title">Мои заявки <span id="mine-count"></span></div>
+            <button class="btn btn-ghost btn-sm" onclick="loadMyRequests()">🔄 Обновить</button>
+          </div>
+          <div class="table-wrap">
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>#ИД</th><th>Клиент</th><th>Телефон</th><th>Адрес</th><th>Проблема</th><th>Статус</th><th>Действия</th></tr></thead>
+                <tbody id="my-requests-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ТЕСТ ГОНКИ -->
+        <div id="page-race-test" class="page">
+          <div class="page-header">
+            <div class="page-title">⚡ Тест гонки запросов</div>
+          </div>
+          <div class="race-panel">
+            <div class="race-panel-title">🔒 Защита от конкурентного доступа</div>
+            <div class="race-panel-desc">
+              Этот тест демонстрирует защиту от состояния гонки в API.<br>
+              Несколько одновременных запросов пытаются взять в работу одну и ту же заявку.<br>
+              <strong style="color:var(--text)">Только один должен успешно выполниться (HTTP 200)</strong> — остальные получат <strong style="color:var(--red)">HTTP 409 Conflict</strong>.
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;">
+              <div class="field">
+                <label class="field-label">Количество одновременных запросов</label>
+                <select id="race-concurrency">
+                  <option value="2">2 запроса</option>
+                  <option value="5" selected>5 запросов</option>
+                  <option value="10">10 запросов</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label">Аккаунт мастера</label>
+                <select id="race-master">
+                  <option value="master1">master1</option>
+                  <option value="master2">master2</option>
+                </select>
+              </div>
+            </div>
+            <div id="race-error" class="error-banner"></div>
+            <button class="btn btn-primary" id="race-btn" onclick="runRaceTest()">⚡ Запустить тест</button>
+            <div id="race-results" style="display:none">
+              <div class="race-result-bar" id="race-result-bar"></div>
+              <div class="race-timeline" id="race-timeline"></div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- МОДАЛЬНЫЕ ОКНА -->
+<div class="modal-overlay" id="modal-assign">
+  <div class="modal">
+    <div class="modal-title"><span class="icon">🔧</span> Назначить мастера</div>
+    <input type="hidden" id="assign-req-id" />
+    <div class="field">
+      <label class="field-label">Выбрать мастера</label>
+      <select id="assign-master-select"></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-assign')">Отмена</button>
+      <button class="btn btn-primary" onclick="submitAssign()">Назначить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal" style="max-width:580px">
+    <div class="modal-title"><span class="icon">📋</span> Детали заявки <span id="detail-id" style="color:var(--muted);font-size:0.8rem"></span></div>
+    <div id="detail-content"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-detail')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<script>
+/* ══════════════════════════════════════════════
+   КОНФИГУРАЦИЯ
+══════════════════════════════════════════════ */
+const API = 'http://localhost:8000';
+
+let state = {
+  token: null, role: null, username: null, userId: null,
+  allRequests: [], currentFilter: null, masters: []
+};
+
+/* ══════════════════════════════════════════════
+   API
+══════════════════════════════════════════════ */
+async function apiFetch(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+  const res = await fetch(API + path, { ...opts, headers });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { status: res.status, detail: data.detail || 'Неизвестная ошибка' };
+  return data;
+}
+
+async function apiFetchRaw(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (opts.token) headers['Authorization'] = 'Bearer ' + opts.token;
+  const res = await fetch(API + path, { method: opts.method || 'GET', headers, body: opts.body });
+  const data = await res.json().catch(() => ({}));
+  if (opts.returnStatus) return { status: res.status, ...data };
+  if (!res.ok) throw { status: res.status, detail: data.detail || 'Ошибка' };
+  return data;
+}
+
+/* ══════════════════════════════════════════════
+   ВХОД / ВЫХОД
+══════════════════════════════════════════════ */
+function fillLogin(u, p) {
+  document.getElementById('login-username').value = u;
+  document.getElementById('login-password').value = p;
+}
+
+async function doLogin() {
+  const username = document.getElementById('login-username').value.trim();
+  const password = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  const btn = document.getElementById('login-btn');
+  const btnTxt = document.getElementById('login-btn-text');
+  if (!username || !password) { showError(errEl, 'Введите имя пользователя и пароль.'); return; }
+  btn.disabled = true;
+  btnTxt.innerHTML = '<span class="spinner"></span>';
+  try {
+    const data = await apiFetch('/auth/token', { method: 'POST', body: JSON.stringify({ username, password }) });
+    state.token = data.access_token;
+    const payload = JSON.parse(atob(data.access_token.split('.')[1]));
+    state.role = payload.role;
+    state.userId = parseInt(payload.sub);
+    state.username = username;
+    errEl.classList.remove('show');
+    initApp();
+  } catch (e) {
+    showError(errEl, 'Неверное имя пользователя или пароль.');
+  } finally {
+    btn.disabled = false;
+    btnTxt.textContent = 'Войти';
+  }
+}
+
+function logout() {
+  state = { token: null, role: null, username: null, userId: null, allRequests: [], currentFilter: null, masters: [] };
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('main-screen').classList.remove('active');
+  document.getElementById('topbar-user').style.display = 'none';
+  document.getElementById('login-password').value = '';
+}
+
+/* ══════════════════════════════════════════════
+   ИНИЦИАЛИЗАЦИЯ
+══════════════════════════════════════════════ */
+async function initApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('main-screen').classList.add('active');
+  document.getElementById('topbar-user').style.display = 'flex';
+  document.getElementById('topbar-username').textContent = state.username;
+  const badge = document.getElementById('topbar-role-badge');
+  badge.textContent = state.role === 'dispatcher' ? 'Диспетчер' : 'Мастер';
+  badge.className = 'role-badge ' + state.role;
+  document.getElementById('nav-dispatcher').style.display = state.role === 'dispatcher' ? 'block' : 'none';
+  document.getElementById('nav-master').style.display = state.role === 'master' ? 'block' : 'none';
+  if (state.role === 'dispatcher') {
+    await loadMasters();
+    await loadRequests();
+    showPage('requests');
+  } else {
+    await loadMyRequests();
+    showPage('my-requests');
+  }
+}
+
+/* ══════════════════════════════════════════════
+   ЗАГРУЗКА МАСТЕРОВ
+══════════════════════════════════════════════ */
+async function loadMasters() {
+  state.masters = [];
+  for (const [u, p] of [['master1','master123'],['master2','master123']]) {
+    try {
+      const d = await apiFetch('/auth/token', { method: 'POST', body: JSON.stringify({ username: u, password: p }) });
+      const pl = JSON.parse(atob(d.access_token.split('.')[1]));
+      state.masters.push({ id: parseInt(pl.sub), username: u, token: d.access_token });
+    } catch(e) {}
+  }
+  const sel = document.getElementById('assign-master-select');
+  sel.innerHTML = state.masters.map(m => '<option value="' + m.id + '">' + m.username + '</option>').join('');
+}
+
+/* ══════════════════════════════════════════════
+   ЗАГРУЗКА ЗАЯВОК
+══════════════════════════════════════════════ */
+async function loadRequests(filter) {
+  const tbody = document.getElementById('requests-tbody');
+  tbody.innerHTML = '<tr><td colspan="8"><div class="loading-overlay"><div class="spinner"></div></div></td></tr>';
+  try {
+    const url = filter ? '/dispatcher/requests?status=' + filter : '/dispatcher/requests';
+    state.allRequests = await apiFetch(url);
+    renderRequests(state.allRequests);
+    renderStats();
+    const active = state.allRequests.filter(r => r.status === 'new' || r.status === 'assigned').length;
+    updateBadge('badge-all', active);
+  } catch (e) {
+    toast('error', '⚠️ Ошибка загрузки: ' + (e.detail || 'Нет ответа от сервера'));
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="icon">❌</div><h3>Ошибка загрузки</h3><p>' + (e.detail || 'Проверьте подключение к серверу') + '</p></div></td></tr>';
+  }
+}
+
+async function loadMyRequests() {
+  const tbody = document.getElementById('my-requests-tbody');
+  tbody.innerHTML = '<tr><td colspan="7"><div class="loading-overlay"><div class="spinner"></div></div></td></tr>';
+  try {
+    const reqs = await apiFetch('/master/requests');
+    renderMyRequests(reqs);
+    updateBadge('badge-mine', reqs.length);
+    document.getElementById('mine-count').textContent = '(' + reqs.length + ')';
+  } catch (e) {
+    toast('error', '⚠️ ' + (e.detail || 'Ошибка загрузки'));
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="icon">❌</div><h3>Ошибка загрузки</h3><p>' + (e.detail || '') + '</p></div></td></tr>';
+  }
+}
+
+/* ══════════════════════════════════════════════
+   ОТРИСОВКА
+══════════════════════════════════════════════ */
+function statusBadge(s) {
+  const labels = { new:'Новая', assigned:'Назначена', in_progress:'В работе', done:'Выполнена', canceled:'Отменена' };
+  return '<span class="status-badge s-' + s + '">' + (labels[s] || s) + '</span>';
+}
+
+function fmtDate(d) {
+  return new Date(d).toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+function renderRequests(reqs) {
+  const tbody = document.getElementById('requests-tbody');
+  document.getElementById('req-count').textContent = '(' + reqs.length + ')';
+  if (!reqs.length) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="icon">📭</div><h3>Заявок нет</h3><p>Нет заявок для выбранного фильтра.</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = reqs.map(r =>
+    '<tr>' +
+    '<td class="cell-id">#' + r.id + '</td>' +
+    '<td class="cell-name">' + esc(r.client_name) + '</td>' +
+    '<td class="cell-phone">' + esc(r.phone) + '</td>' +
+    '<td>' + esc(r.address) + '</td>' +
+    '<td class="cell-problem" title="' + esc(r.problem_text) + '">' + esc(r.problem_text) + '</td>' +
+    '<td>' + statusBadge(r.status) + '</td>' +
+    '<td style="font-size:0.75rem;color:var(--muted)">' + fmtDate(r.created_at) + '</td>' +
+    '<td class="cell-actions">' + dispatcherActions(r) + '</td>' +
+    '</tr>'
+  ).join('');
+}
+
+function dispatcherActions(r) {
+  let btns = '<button class="btn btn-ghost btn-sm" onclick="showDetail(' + r.id + ')">👁</button>';
+  if (r.status === 'new' || r.status === 'assigned')
+    btns += '<button class="btn btn-blue btn-sm" onclick="openAssign(' + r.id + ')">🔧 Назначить</button>';
+  if (r.status !== 'done' && r.status !== 'canceled')
+    btns += '<button class="btn btn-danger btn-sm" onclick="cancelRequest(' + r.id + ')">✕ Отменить</button>';
+  return btns;
+}
+
+function renderMyRequests(reqs) {
+  const tbody = document.getElementById('my-requests-tbody');
+  if (!reqs.length) {
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="icon">🛠</div><h3>Нет назначенных заявок</h3><p>У вас нет активных заявок.</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = reqs.map(r =>
+    '<tr>' +
+    '<td class="cell-id">#' + r.id + '</td>' +
+    '<td class="cell-name">' + esc(r.client_name) + '</td>' +
+    '<td class="cell-phone">' + esc(r.phone) + '</td>' +
+    '<td>' + esc(r.address) + '</td>' +
+    '<td class="cell-problem" title="' + esc(r.problem_text) + '">' + esc(r.problem_text) + '</td>' +
+    '<td>' + statusBadge(r.status) + '</td>' +
+    '<td class="cell-actions">' + masterActions(r) + '</td>' +
+    '</tr>'
+  ).join('');
+}
+
+function masterActions(r) {
+  if (r.status === 'assigned') return '<button class="btn btn-blue btn-sm" onclick="takeToWork(' + r.id + ')">▶ Взять в работу</button>';
+  if (r.status === 'in_progress') return '<button class="btn btn-success btn-sm" onclick="completeRequest(' + r.id + ')">✓ Завершить</button>';
+  return '';
+}
+
+function renderStats() {
+  const c = { new:0, assigned:0, in_progress:0, done:0, canceled:0 };
+  state.allRequests.forEach(r => { if (c[r.status] !== undefined) c[r.status]++; });
+  document.getElementById('stats-bar').innerHTML =
+    '<div class="stat-card s-new"><div class="stat-label">Новые</div><div class="stat-value">' + c.new + '</div></div>' +
+    '<div class="stat-card s-assigned"><div class="stat-label">Назначены</div><div class="stat-value">' + c.assigned + '</div></div>' +
+    '<div class="stat-card s-progress"><div class="stat-label">В работе</div><div class="stat-value">' + c.in_progress + '</div></div>' +
+    '<div class="stat-card s-done"><div class="stat-label">Выполнены</div><div class="stat-value">' + c.done + '</div></div>' +
+    '<div class="stat-card s-canceled"><div class="stat-label">Отменены</div><div class="stat-value">' + c.canceled + '</div></div>';
+}
+
+/* ══════════════════════════════════════════════
+   ДЕЙСТВИЯ ДИСПЕТЧЕРА
+══════════════════════════════════════════════ */
+async function createRequest() {
+  const name = document.getElementById('f-name').value.trim();
+  const phone = document.getElementById('f-phone').value.trim();
+  const address = document.getElementById('f-address').value.trim();
+  const problem = document.getElementById('f-problem').value.trim();
+  const errEl = document.getElementById('form-error');
+  const btn = document.getElementById('create-btn');
+  if (!name || !phone || !address || !problem) { showError(errEl, 'Все поля обязательны для заполнения.'); return; }
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Создание...';
+  try {
+    await apiFetch('/dispatcher/requests', {
+      method: 'POST',
+      body: JSON.stringify({ client_name: name, phone: phone, address: address, problem_text: problem })
+    });
+    toast('success', '✅ Заявка успешно создана!');
+    ['f-name','f-phone','f-address','f-problem'].forEach(id => document.getElementById(id).value = '');
+    errEl.classList.remove('show');
+    await loadRequests(state.currentFilter);
+    showPage('requests');
+  } catch (e) {
+    showError(errEl, e.detail || 'Ошибка создания заявки');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Создать заявку';
+  }
+}
+
+function openAssign(reqId) {
+  document.getElementById('assign-req-id').value = reqId;
+  openModal('modal-assign');
+}
+
+async function submitAssign() {
+  const reqId = document.getElementById('assign-req-id').value;
+  const masterId = parseInt(document.getElementById('assign-master-select').value);
+  try {
+    await apiFetch('/dispatcher/requests/' + reqId + '/assign', {
+      method: 'PATCH',
+      body: JSON.stringify({ master_id: masterId })
+    });
+    closeModal('modal-assign');
+    toast('success', '✅ Мастер назначен на заявку #' + reqId);
+    await loadRequests(state.currentFilter);
+  } catch (e) {
+    toast('error', '❌ ' + (e.detail || 'Ошибка'));
+  }
+}
+
+async function cancelRequest(reqId) {
+  if (!confirm('Отменить заявку #' + reqId + '?')) return;
+  try {
+    await apiFetch('/dispatcher/requests/' + reqId + '/cancel', { method: 'PATCH' });
+    toast('success', '✅ Заявка #' + reqId + ' отменена');
+    await loadRequests(state.currentFilter);
+  } catch (e) {
+    toast('error', '❌ ' + (e.detail || 'Ошибка'));
+  }
+}
+
+/* ══════════════════════════════════════════════
+   ДЕЙСТВИЯ МАСТЕРА
+══════════════════════════════════════════════ */
+async function takeToWork(reqId) {
+  try {
+    await apiFetch('/master/requests/' + reqId + '/take', { method: 'PATCH' });
+    toast('success', '▶ Заявка #' + reqId + ' взята в работу!');
+    await loadMyRequests();
+  } catch (e) {
+    toast(e.status === 409 ? 'warning' : 'error', '⚠️ #' + reqId + ': ' + (e.detail || 'Ошибка'));
+    await loadMyRequests();
+  }
+}
+
+async function completeRequest(reqId) {
+  try {
+    await apiFetch('/master/requests/' + reqId + '/complete', { method: 'PATCH' });
+    toast('success', '✓ Заявка #' + reqId + ' выполнена!');
+    await loadMyRequests();
+  } catch (e) {
+    toast('error', '❌ ' + (e.detail || 'Ошибка'));
+  }
+}
+
+/* ══════════════════════════════════════════════
+   ДЕТАЛИ ЗАЯВКИ
+══════════════════════════════════════════════ */
+function showDetail(reqId) {
+  const r = state.allRequests.find(x => x.id === reqId);
+  if (!r) return;
+  document.getElementById('detail-id').textContent = '#' + r.id;
+  const masterName = (state.masters.find(m => m.id === r.assigned_to) || {}).username || '—';
+  document.getElementById('detail-content').innerHTML =
+    '<div class="detail-grid">' +
+    '<div class="detail-field"><div class="detail-field-label">Статус</div><div class="detail-field-value">' + statusBadge(r.status) + '</div></div>' +
+    '<div class="detail-field"><div class="detail-field-label">Назначен мастер</div><div class="detail-field-value">' + masterName + '</div></div>' +
+    '<div class="detail-field"><div class="detail-field-label">Клиент</div><div class="detail-field-value">' + esc(r.client_name) + '</div></div>' +
+    '<div class="detail-field"><div class="detail-field-label">Телефон</div><div class="detail-field-value" style="font-family:var(--font-mono)">' + esc(r.phone) + '</div></div>' +
+    '<div class="detail-field full"><div class="detail-field-label">Адрес</div><div class="detail-field-value">' + esc(r.address) + '</div></div>' +
+    '<div class="detail-field full"><div class="detail-field-label">Описание проблемы</div><div class="detail-field-value">' + esc(r.problem_text) + '</div></div>' +
+    '<div class="detail-field"><div class="detail-field-label">Создана</div><div class="detail-field-value" style="font-size:0.8rem">' + fmtDate(r.created_at) + '</div></div>' +
+    '<div class="detail-field"><div class="detail-field-label">Обновлена</div><div class="detail-field-value" style="font-size:0.8rem">' + fmtDate(r.updated_at) + '</div></div>' +
+    '</div>';
+  openModal('modal-detail');
+}
+
+/* ══════════════════════════════════════════════
+   ФИЛЬТР
+══════════════════════════════════════════════ */
+function filterRequests(status, btn) {
+  state.currentFilter = status;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  loadRequests(status);
+}
+
+/* ══════════════════════════════════════════════
+   ТЕСТ ГОНКИ ЗАПРОСОВ
+══════════════════════════════════════════════ */
+async function runRaceTest() {
+  const concurrency = parseInt(document.getElementById('race-concurrency').value);
+  const masterUsername = document.getElementById('race-master').value;
+  const errEl = document.getElementById('race-error');
+  const btn = document.getElementById('race-btn');
+  const resultsEl = document.getElementById('race-results');
+  const timeline = document.getElementById('race-timeline');
+  const resultBar = document.getElementById('race-result-bar');
+
+  errEl.classList.remove('show');
+  resultsEl.style.display = 'none';
+  timeline.innerHTML = '';
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Тест выполняется...';
+
+  try {
+    addRaceEvent(timeline, 'info', 'ИНИЦИАЛИЗАЦИЯ', 'Аутентификация диспетчера...', now());
+    const dispToken = (await apiFetch('/auth/token', { method: 'POST', body: JSON.stringify({ username: 'dispatcher1', password: 'dispatcher123' }) })).access_token;
+
+    const masterInfo = state.masters.find(m => m.username === masterUsername);
+    if (!masterInfo) throw { detail: 'Мастер ' + masterUsername + ' не найден. Войдите сначала как диспетчер.' };
+    addRaceEvent(timeline, 'info', 'ИНИЦИАЛИЗАЦИЯ', 'Токен мастера получен (ID: ' + masterInfo.id + ')', now());
+
+    addRaceEvent(timeline, 'info', 'СОЗДАНИЕ', 'Создание тестовой заявки...', now());
+    const req = await apiFetchRaw('/dispatcher/requests', {
+      method: 'POST', token: dispToken,
+      body: JSON.stringify({ client_name: 'Тест Гонки', phone: '+7-000-000-0000', address: 'ул. Тестовая 1, Москва', problem_text: 'Тест конкурентности ' + concurrency + ' запросов — ' + new Date().toLocaleTimeString() })
+    });
+    addRaceEvent(timeline, 'info', 'СОЗДАНИЕ', 'Заявка #' + req.id + ' создана (статус: новая)', now());
+
+    addRaceEvent(timeline, 'info', 'НАЗНАЧЕНИЕ', 'Назначение мастера ' + masterUsername + '...', now());
+    await apiFetchRaw('/dispatcher/requests/' + req.id + '/assign', {
+      method: 'PATCH', token: dispToken,
+      body: JSON.stringify({ master_id: masterInfo.id })
+    });
+    addRaceEvent(timeline, 'info', 'НАЗНАЧЕНИЕ', 'Заявка #' + req.id + ' назначена', now());
+
+    addRaceEvent(timeline, 'info', 'ГОНКА', '🚀 Отправка ' + concurrency + ' одновременных запросов "взять в работу"...', now());
+
+    const t0 = performance.now();
+    const promises = Array.from({ length: concurrency }, function(_, i) {
+      return apiFetchRaw('/master/requests/' + req.id + '/take', {
+        method: 'PATCH', token: masterInfo.token, returnStatus: true
+      }).then(function(r) { return Object.assign({}, r, { idx: i+1, elapsed: (performance.now()-t0).toFixed(0) }); })
+        .catch(function(e) { return { status: e.status||0, detail: e.detail, idx: i+1, elapsed: (performance.now()-t0).toFixed(0) }; });
+    });
+
+    const results = await Promise.all(promises);
+    let successCount = 0, conflictCount = 0;
+
+    results.forEach(function(r) {
+      if (r.status === 200) {
+        successCount++;
+        addRaceEvent(timeline, 'win', 'ЗАП #' + r.idx, 'HTTP 200 — Успешно взято в работу! (+' + r.elapsed + 'мс)', now());
+      } else if (r.status === 409) {
+        conflictCount++;
+        addRaceEvent(timeline, 'lose', 'ЗАП #' + r.idx, 'HTTP 409 Конфликт — ' + (r.detail||'') + ' (+' + r.elapsed + 'мс)', now());
+      } else {
+        addRaceEvent(timeline, 'lose', 'ЗАП #' + r.idx, 'HTTP ' + r.status + ' — ' + (r.detail||'') + ' (+' + r.elapsed + 'мс)', now());
+      }
+    });
+
+    const passed = successCount === 1;
+    resultBar.innerHTML =
+      '<div class="race-result-card success-card"><div class="r-num">' + successCount + '</div><div class="r-label">✅ Успехов (200)</div></div>' +
+      '<div class="race-result-card conflict-card"><div class="r-num">' + conflictCount + '</div><div class="r-label">🔒 Конфликтов (409)</div></div>' +
+      '<div class="race-result-card" style="border-color:' + (passed?'var(--green)':'var(--red)') + '"><div class="r-num" style="font-size:1.4rem">' + (passed?'✅':'❌') + '</div><div class="r-label" style="color:' + (passed?'var(--green)':'var(--red)') + '">' + (passed?'Тест пройден!':'Тест провален') + '</div></div>';
+
+    if (passed) {
+      addRaceEvent(timeline, 'win', 'РЕЗУЛЬТАТ', '✅ Защита работает! Ровно 1 успех из ' + concurrency + ' запросов.', now());
+      toast('success', '✅ Тест пройден: 1/' + concurrency + ' запросов выполнен успешно');
+    } else {
+      addRaceEvent(timeline, 'lose', 'РЕЗУЛЬТАТ', '❌ ОШИБКА: ' + successCount + ' успешных запросов. Защита не работает!', now());
+      toast('error', '❌ Аномалия: ' + successCount + ' запросов выполнены одновременно');
+    }
+    resultsEl.style.display = 'block';
+    if (state.role === 'dispatcher') await loadRequests(state.currentFilter);
+
+  } catch (e) {
+    showError(errEl, e.detail || String(e));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚡ Запустить тест';
+  }
+}
+
+function addRaceEvent(container, type, label, msg, time) {
+  const el = document.createElement('div');
+  el.className = 'race-event ' + type;
+  el.innerHTML = '<span class="race-event-label">' + label + '</span><span class="race-event-msg">' + esc(msg) + '</span><span class="race-event-time">' + time + '</span>';
+  container.appendChild(el);
+  container.scrollTop = container.scrollHeight;
+}
+
+function now() {
+  return new Date().toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+
+/* ══════════════════════════════════════════════
+   НАВИГАЦИЯ
+══════════════════════════════════════════════ */
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === name));
+  if (name === 'requests' && state.role === 'dispatcher') loadRequests(state.currentFilter);
+  if (name === 'my-requests') loadMyRequests();
+}
+
+/* ══════════════════════════════════════════════
+   МОДАЛЬНЫЕ ОКНА
+══════════════════════════════════════════════ */
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) closeModal(el.id); });
+});
+
+/* ══════════════════════════════════════════════
+   УВЕДОМЛЕНИЯ
+══════════════════════════════════════════════ */
+function toast(type, msg, duration) {
+  duration = duration || 4000;
+  const icons = { success:'✅', error:'❌', info:'ℹ️', warning:'⚠️' };
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = '<span class="toast-icon">' + (icons[type]||'•') + '</span><span>' + msg + '</span>';
+  document.getElementById('toast-stack').appendChild(el);
+  setTimeout(function() { el.classList.add('toast-fade'); setTimeout(function() { el.remove(); }, 300); }, duration);
+}
+
+/* ══════════════════════════════════════════════
+   УТИЛИТЫ
+══════════════════════════════════════════════ */
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function showError(el, msg) { el.textContent = msg; el.classList.add('show'); }
+function updateBadge(id, n) {
+  const el = document.getElementById(id);
+  if (el) { el.textContent = n; el.style.display = n > 0 ? '' : 'none'; }
+}
+</script>
+</body>
+</html>
